@@ -3,6 +3,7 @@
 ## 2.4.0
 
 Requires `dohone/payment` ^1.1 (Dohone API Exchange): composer refuses an older version installed next to it.
+Tested against a faked Dohone API only, not yet on the Dohone sandbox.
 
 ### Changed
 
