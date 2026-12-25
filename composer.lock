@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "22cb80574fc05f65c39a83ca58bdef39",
+    "content-hash": "079b1b6ce269920272dfb998857f946e",
     "packages": [],
     "packages-dev": [
         {
@@ -948,31 +948,30 @@
         },
         {
             "name": "dohone/payment",
-            "version": "dev-master",
+            "version": "1.0.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yann-yvan/dohone-paiment.git",
-                "reference": "4e9ba9ddc48bfe8c1e2a02e31dfd59dce1bd5e70"
+                "reference": "2a1170e3962643b0d3a87d2fd55b7f56ca4db72c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yann-yvan/dohone-paiment/zipball/4e9ba9ddc48bfe8c1e2a02e31dfd59dce1bd5e70",
-                "reference": "4e9ba9ddc48bfe8c1e2a02e31dfd59dce1bd5e70",
+                "url": "https://api.github.com/repos/yann-yvan/dohone-paiment/zipball/2a1170e3962643b0d3a87d2fd55b7f56ca4db72c",
+                "reference": "2a1170e3962643b0d3a87d2fd55b7f56ca4db72c",
                 "shasum": ""
             },
             "require": {
                 "guzzlehttp/guzzle": "^7.2"
             },
             "require-dev": {
-                "orchestra/testbench": "^6.0"
+                "orchestra/testbench": "^6.0|^7.0|^8.0|^9.0"
             },
-            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
                     "aliases": {
                         "DohonePayIn": "Dohone\\Facades\\DohonePayIn",
-                        "DohonePayOut": "Dohone\\Facades\\DohonePayIn"
+                        "DohonePayOut": "Dohone\\Facades\\DohonePayOut"
                     },
                     "providers": [
                         "Dohone\\DohonePayServiceProvider"
@@ -997,9 +996,9 @@
             "description": "Pay-out API To charge a customer, this means to send this form to DOHONE duly filled in by your system.",
             "support": {
                 "issues": "https://github.com/yann-yvan/dohone-paiment/issues",
-                "source": "https://github.com/yann-yvan/dohone-paiment/tree/master"
+                "source": "https://github.com/yann-yvan/dohone-paiment/tree/1.0.8"
             },
-            "time": "2025-10-27T11:59:14+00:00"
+            "time": "2026-11-30T08:41:21+00:00"
         },
         {
             "name": "dragonmantank/cron-expression",
@@ -10681,15 +10680,13 @@
     ],
     "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": {
-        "dohone/payment": 20
-    },
+    "stability-flags": [],
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
         "ext-json": "*",
         "ext-bcmath": "*"
     },
-    "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "platform-dev": [],
+    "plugin-api-version": "2.3.0"
 }

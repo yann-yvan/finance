@@ -8,6 +8,7 @@ use NYCorp\Finance\Exceptions\FinanceException;
 use NYCorp\Finance\Integrity\AcknowledgedTransactions;
 use NYCorp\Finance\Http\Controllers\FinanceTransactionController;
 use NYCorp\Finance\Http\Core\ConfigReader;
+use NYCorp\Finance\Http\Payment\PaymentProviderGateway;
 use NYCorp\Finance\Models\FinanceTransaction;
 
 class ExpirePendingTransactionsCommand extends Command
@@ -30,10 +31,26 @@ class ExpirePendingTransactionsCommand extends Command
             return self::SUCCESS;
         }
 
-        $canceled = $acknowledged = $failed = 0;
+        $canceled = $acknowledged = $awaiting = $failed = 0;
+        $gateways = [];
         // chunkById pages on id > last id: any other order would overlap pages and skip rows
-        $query->chunkById(200, function ($transactions) use (&$canceled, &$acknowledged, &$failed, $minutes) {
+        $query->chunkById(200, function ($transactions) use (&$canceled, &$acknowledged, &$awaiting, &$failed, &$gateways, $minutes) {
             foreach ($transactions as $transaction) {
+                // A payout the provider accepted may have been paid: canceling would give the money back
+                $providerId = (string)$transaction->finance_provider_id;
+                if (!array_key_exists($providerId, $gateways)) {
+                    try {
+                        $gateways[$providerId] = PaymentProviderGateway::load($providerId);
+                    } catch (FinanceException) {
+                        $gateways[$providerId] = null;
+                    }
+                }
+                if ($gateways[$providerId]?->mayExpire($transaction) === false) {
+                    $awaiting++;
+                    $this->warn("Skipped transaction {$transaction->id}: awaiting the provider's verdict, settle it by hand if it never comes");
+                    continue;
+                }
+
                 // Canceling would checksum a row whose start signature fails: leave it PENDING, the proof intact
                 if (AcknowledgedTransactions::accepts($transaction)) {
                     $acknowledged++;
@@ -58,8 +75,8 @@ class ExpirePendingTransactionsCommand extends Command
             }
         }, FinanceTransaction::ID);
 
-        $skipped = $acknowledged + $failed;
-        $this->info("$canceled pending transaction(s) canceled, $skipped skipped ($acknowledged acknowledged, $failed failed).");
+        $skipped = $acknowledged + $awaiting + $failed;
+        $this->info("$canceled pending transaction(s) canceled, $skipped skipped ($acknowledged acknowledged, $awaiting awaiting provider, $failed failed).");
         return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }
 }

@@ -144,29 +144,44 @@ class FinanceTransactionController extends Controller
     }
 
     /**
-     * Total of the recent pending debits of the owner (positive number)
+     * Total of the pending debits of the owner (positive number): the recent ones, and the older ones the provider may
+     * still pay out (PaymentProviderGateway::mayExpire()), which would otherwise be spent twice
      */
     public static function reservedAmount(Model $accountable, string $currency): float
     {
         $ttl = ConfigReader::getPendingReservationTtl();
-        if ($ttl <= 0) {
-            return 0;
-        }
-
-        $reserved = FinanceTransaction::where(FinanceTransaction::STATE, FinanceTransaction::STATE_PENDING)
+        $pendingDebits = FinanceTransaction::where(FinanceTransaction::STATE, FinanceTransaction::STATE_PENDING)
+            ->where(FinanceTransaction::IS_LOCKED, false)
             ->where(FinanceTransaction::CURRENCY, $currency)
             ->where(FinanceTransaction::AMOUNT, '<', 0)
-            ->where('created_at', '>', now()->subMinutes($ttl))
             ->whereExists(static function ($query) use ($accountable) {
                 $query->selectRaw(1)
                     ->from('finance_wallets')
                     ->whereColumn('finance_wallets.finance_transaction_id', 'finance_transactions.id')
                     ->where('finance_wallets.owner_type', $accountable->getClass())
                     ->where('finance_wallets.owner_id', $accountable->getKey());
-            })
-            ->sum(FinanceTransaction::AMOUNT);
+            });
 
-        return abs((float)$reserved);
+        $since = now()->subMinutes(max(0, $ttl));
+        $reserved = $ttl > 0 ? abs((float)(clone $pendingDebits)->where('created_at', '>', $since)->sum(FinanceTransaction::AMOUNT)) : 0;
+
+        $gateways = [];
+        $older = $ttl > 0 ? (clone $pendingDebits)->where('created_at', '<=', $since) : $pendingDebits;
+        foreach ($older->get() as $transaction) {
+            $providerId = (string)$transaction->finance_provider_id;
+            if (!array_key_exists($providerId, $gateways)) {
+                try {
+                    $gateways[$providerId] = PaymentProviderGateway::load($providerId);
+                } catch (FinanceException) {
+                    $gateways[$providerId] = null;
+                }
+            }
+            if ($gateways[$providerId]?->mayExpire($transaction) === false) {
+                $reserved += abs((float)$transaction->amount);
+            }
+        }
+
+        return $reserved;
     }
 
     private static function getHttpLog(Request $request): array

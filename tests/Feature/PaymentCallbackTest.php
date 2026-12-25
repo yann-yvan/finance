@@ -205,13 +205,6 @@ class PaymentCallbackTest extends TestCase
         $this->notify($this->dohonePayload($transaction, 9), 'DHN')->assertJsonPath('body.state', 'FAILED');
     }
 
-    public function test_dohone_withdrawal_notification_never_changes_a_transaction(): void
-    {
-        $transaction = $this->dohoneDeposit();
-
-        $this->notify($this->dohonePayload($transaction, 10), 'DHN', 'withdrawal')->assertJsonPath('body.state', 'PENDING');
-    }
-
     public function test_sms_verification_is_validated_and_throttled(): void
     {
         for ($i = 0; $i < 5; $i++) {

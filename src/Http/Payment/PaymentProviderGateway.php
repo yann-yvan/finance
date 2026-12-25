@@ -294,6 +294,15 @@ abstract class PaymentProviderGateway implements IPaymentProvider
     }
 
     /**
+     * Whether finance:expire-pending may cancel this PENDING transaction. Return false while the provider may still
+     * move the money (e.g. a payout it accepted): it must be settled by its callback or by a human.
+     */
+    public function mayExpire(FinanceTransaction $transaction): bool
+    {
+        return true;
+    }
+
+    /**
      * A callback may only settle a transaction started with this provider
      */
     public function ownsTransaction(): bool

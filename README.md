@@ -287,7 +287,8 @@ Every money movement is tamper-evident:
 * **Audit log** (`finance_audit_logs`): signed, append-only rows for finalizations, rejected callbacks, balance
   recalculations and threshold changes, with the actor and the context (route or command).
 * Finalization (state, checksum, lock, chain entry, audit row, balance increment) is one database transaction; a debit
-  locks the account and reserves the pending debits of the last `FINANCE_PENDING_RESERVATION_TTL` minutes.
+  locks the account and reserves the pending debits of the last `FINANCE_PENDING_RESERVATION_TTL` minutes, and
+  every pending payout the provider may still pay (`PaymentProviderGateway::mayExpire()`).
 
 Commands:
 
@@ -324,6 +325,9 @@ Modes:
   `start_log.parameters.amount` (with the sign of the movement) and that amount rounds to the stored one. Any other
   alteration, e.g. a rewritten amount, stays an error even when the id is listed.
 * `any`: every listed id is accepted as is. Use it only for failures with another proven cause.
+
+`finance:expire-pending` also skips the payouts a provider may still pay (Dohone withdrawals waiting for their
+notification): settle them from the provider's back office if the notification never comes.
 
 `finance:expire-pending` skips acknowledged PENDING rows and leaves them untouched (canceling would checksum a failing
 start signature). Any other transaction it cannot cancel is logged and skipped; the command then exits with 1.

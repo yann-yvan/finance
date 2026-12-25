@@ -4,6 +4,7 @@
 namespace NYCorp\Finance\Http\Payment;
 
 
+use Dohone\Gateway\Notification;
 use Dohone\PayIn\DohonePayIn;
 use Dohone\PayOut\DohonePayOut;
 use Exception;
@@ -17,7 +18,11 @@ use NYCorp\Finance\Models\GatewayPayload;
 
 class DohonePaymentProvider extends PaymentProviderGateway
 {
-    protected bool $isWithdrawalRealTime = true;
+    /**
+     * Payouts go through the Dohone API Exchange (cash_in, dohone/payment ^1.0.8): an ACCEPTED payout is settled
+     * at once, a PENDING one by the payout notification.
+     */
+    protected bool $isWithdrawalRealTime = false;
 
     public static function getId(): string
     {
@@ -65,23 +70,39 @@ class DohonePaymentProvider extends PaymentProviderGateway
             ->setReceiverCity($payload->getAccountCity())
             ->setTransactionID($transaction->id)
             ->setReceiverCountry($payload->getAccountCountry())
-            ->setReceiverName($payload->getAccountName());
+            ->setReceiverName($payload->getAccountName())
+            ->setNotifyUrl($this->withdrawalNotificationUrl());
 
         $result = $api->post();
 
-        $this->successful = $result->isSuccess();
         $this->setTransaction($transaction);
         $this->message = $result->getMessage();
         $this->response = new FinanceProviderGatewayResponse($transaction, $this->getWallet($transaction)->id, $result->getErrors(), $result->shouldVerifySMS(), $result->getPaymentUrl());
-        if ($this->successful()) {
+
+        // isSuccess() only means that Dohone took the request: the money may not have left yet
+        if (!$result->isSuccess() || (!$result->isAccepted() && !$result->isPending())) {
+            $this->successful = false;
+            return $this;
+        }
+
+        $this->successful = true;
+        \request()->request->add([
+            "response" => $result->getMessage(),
+            "mode" => $api->getMethod(),
+        ]);
+
+        if ($result->isAccepted() && !empty($result->getReference())) {
             $this->message = "Well Done";
-            $ref = trim(Arr::last(explode("/", $result->getMessage())));
-            $this->setExternalId($ref);
-            \request()->request->add([
-                "response" => $result->getMessage(),
-                "mode" => $api->getMethod()
-            ]);
+            $this->setExternalId($result->getReference());
             FinanceTransactionController::close($transaction, FinanceTransaction::STATE_COMPLETED);
+            return $this;
+        }
+
+        // PENDING (or no answer before the timeout): the payout notification settles it. No reference after a timeout
+        $this->message = "Withdrawal in progress";
+        if (!empty($result->getReference())) {
+            $transaction->external_id = $result->getReference();
+            $transaction->save();
         }
         return $this;
     }
@@ -124,18 +145,58 @@ class DohonePaymentProvider extends PaymentProviderGateway
     }
 
     /**
-     * Dohone payouts are settled synchronously in withdrawal(): a payout notification never changes a transaction.
+     * Payout notification (GET): transID (our reference, the UUID encoded on 28 characters), amount, refTrans,
+     * status SUCCESS | CANCELED and Hash = MD5(refTrans + transID + amount + hashing code).
      */
     public function onWithdrawalSuccess(Request $request): PaymentProviderGateway
     {
         Log::debug("**Payment** | Dohone : withdrawal callback received");
 
-        if ($this->findTransaction($request, 'rI') ?? $this->findTransaction($request, 'transaction_id')) {
-            $this->message = "Dohone payouts are settled synchronously";
-            $this->response = new FinanceProviderGatewayResponse($this->transaction, null, []);
+        $data = $request->all();
+        $request->merge(['finance_transaction_id' => Notification::payOutTransactionId($data)]);
+        if ($this->findTransaction($request, 'finance_transaction_id') === null) {
+            return $this;
+        }
+        $this->response = new FinanceProviderGatewayResponse($this->transaction, null, []);
+
+        if (!Notification::verifyPayOut($data)) {
+            $this->rejectCallback('invalid hash');
+            return $this;
         }
 
+        $status = Notification::payOutStatus($data);
+        if ($status === 'CANCELED') {
+            $this->markDefinitiveFailure();
+            $this->message = "Withdrawal canceled by Dohone";
+            return $this;
+        }
+
+        if ($status !== 'SUCCESS') {
+            $this->message = "Unknown payout status $status";
+            return $this;
+        }
+
+        $expected = (int)$this->transaction->getConvertedAmount(asInt: true);
+        $paid = (int)round((float)Arr::get($data, 'amount'));
+        if ($paid !== $expected) {
+            // The money left: failing would give it back to the wallet. Left PENDING for a human
+            Log::critical("**Payment** | Dohone : withdrawal {$this->transaction->id} paid $paid instead of $expected, left pending");
+            $this->message = "Amount mismatch";
+            return $this;
+        }
+
+        $this->successful = true;
+        $this->message = "Well Done";
+        $this->setExternalId((string)Arr::get($data, 'refTrans'));
         return $this;
+    }
+
+    /**
+     * A pending payout may have been paid: canceling it would give the money back to the wallet
+     */
+    public function mayExpire(FinanceTransaction $transaction): bool
+    {
+        return (float)$transaction->amount >= 0;
     }
 
     public function SMSConfirmation($code, $phone): PaymentProviderGateway

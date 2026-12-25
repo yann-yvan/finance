@@ -423,7 +423,7 @@ class IntegrityTest extends TestCase
 
         $this->artisan('finance:expire-pending')
             ->expectsOutputToContain("Skipped transaction {$altered->id}: Start signature has been tampered with.")
-            ->expectsOutputToContain('2 pending transaction(s) canceled, 1 skipped (0 acknowledged, 1 failed)')
+            ->expectsOutputToContain('2 pending transaction(s) canceled, 1 skipped (0 acknowledged, 0 awaiting provider, 1 failed)')
             ->assertFailed();
 
         $states = FinanceTransaction::pluck('state', 'description');
@@ -437,7 +437,7 @@ class IntegrityTest extends TestCase
 
         $this->artisan('finance:expire-pending')
             ->expectsOutputToContain("Skipped acknowledged transaction {$altered->id}: rounded before 2.0")
-            ->expectsOutputToContain('2 pending transaction(s) canceled, 1 skipped (1 acknowledged, 0 failed)')
+            ->expectsOutputToContain('2 pending transaction(s) canceled, 1 skipped (1 acknowledged, 0 awaiting provider, 0 failed)')
             ->assertSuccessful();
 
         $row = $altered->fresh();
@@ -473,7 +473,7 @@ class IntegrityTest extends TestCase
         $this->travel(9)->days();
 
         $this->artisan('finance:expire-pending')
-            ->expectsOutputToContain('451 pending transaction(s) canceled, 1 skipped (1 acknowledged, 0 failed)')
+            ->expectsOutputToContain('451 pending transaction(s) canceled, 1 skipped (1 acknowledged, 0 awaiting provider, 0 failed)')
             ->assertSuccessful();
         $this->assertSame(['altered'], FinanceTransaction::where('state', 'PENDING')->pluck('description')->all());
     }

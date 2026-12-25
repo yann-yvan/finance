@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.4.0
+
+Requires `dohone/payment` ^1.0.8 (Dohone API Exchange): composer refuses an older version installed next to it.
+
+### Changed
+
+- Dohone payouts are asynchronous. `withdrawal()` sends the notify URL (`withdrawalNotificationUrl()`; Dohone used to
+  call `APP_URL`) and reads the cash_in state: `ACCEPTED` completes the transaction at once with the Dohone reference,
+  `PENDING` (or no answer before the timeout) leaves it PENDING with the reference when there is one, anything else
+  fails it. `isSuccess()` alone now only means that Dohone took the request, so it no longer completes a payout.
+- The Dohone payout notification (GET `transID`, `amount`, `refTrans`, `status`, `Hash`) settles it: `transID` is
+  decoded back to the transaction id, a bad `Hash` is rejected and audited, `SUCCESS` completes it with `refTrans`,
+  `CANCELED` fails it (the amount is no longer reserved). An authenticated `SUCCESS` for another amount leaves it
+  PENDING with a critical log: the money left, failing it would give it back to the wallet.
+- `finance:expire-pending` never cancels a payout the provider may still pay
+  (`PaymentProviderGateway::mayExpire()`, false for Dohone withdrawals). Output:
+  `X pending transaction(s) canceled, Y skipped (A acknowledged, W awaiting provider, F failed)`; those rows do not
+  change the exit code and wait for their notification or a human.
+- Such payouts stay reserved beyond `FINANCE_PENDING_RESERVATION_TTL`: an older pending Dohone payout used to free its
+  amount after an hour, and it could be withdrawn a second time.
+
 ## 2.3.0
 
 ### Added
