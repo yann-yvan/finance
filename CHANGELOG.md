@@ -2,13 +2,13 @@
 
 ## 2.4.0
 
-Requires `dohone/payment` ^1.0.8 (Dohone API Exchange): composer refuses an older version installed next to it.
+Requires `dohone/payment` ^1.1 (Dohone API Exchange): composer refuses an older version installed next to it.
 
 ### Changed
 
 - Dohone payouts are asynchronous. `withdrawal()` sends the notify URL (`withdrawalNotificationUrl()`; Dohone used to
   call `APP_URL`) and reads the cash_in state: `ACCEPTED` completes the transaction at once with the Dohone reference,
-  `PENDING` (or no answer before the timeout) leaves it PENDING with the reference when there is one, anything else
+  `PENDING` or `UNKNOWN` (timeout, 5xx or unreadable answer after sending) leaves it PENDING with the reference when there is one, anything else
   fails it. `isSuccess()` alone now only means that Dohone took the request, so it no longer completes a payout.
 - The Dohone payout notification (GET `transID`, `amount`, `refTrans`, `status`, `Hash`) settles it: `transID` is
   decoded back to the transaction id, a bad `Hash` is rejected and audited, `SUCCESS` completes it with `refTrans`,

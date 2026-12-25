@@ -19,7 +19,7 @@ use NYCorp\Finance\Models\GatewayPayload;
 class DohonePaymentProvider extends PaymentProviderGateway
 {
     /**
-     * Payouts go through the Dohone API Exchange (cash_in, dohone/payment ^1.0.8): an ACCEPTED payout is settled
+     * Payouts go through the Dohone API Exchange (cash_in, dohone/payment ^1.1): an ACCEPTED payout is settled
      * at once, a PENDING one by the payout notification.
      */
     protected bool $isWithdrawalRealTime = false;

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "079b1b6ce269920272dfb998857f946e",
+    "content-hash": "583371dddc646bbcfb9014b6a347f1fb",
     "packages": [],
     "packages-dev": [
         {
@@ -948,16 +948,16 @@
         },
         {
             "name": "dohone/payment",
-            "version": "1.0.8",
+            "version": "1.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yann-yvan/dohone-paiment.git",
-                "reference": "2a1170e3962643b0d3a87d2fd55b7f56ca4db72c"
+                "reference": "185a686cd3b21ccd68aced1217f54e648e2591b4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yann-yvan/dohone-paiment/zipball/2a1170e3962643b0d3a87d2fd55b7f56ca4db72c",
-                "reference": "2a1170e3962643b0d3a87d2fd55b7f56ca4db72c",
+                "url": "https://api.github.com/repos/yann-yvan/dohone-paiment/zipball/185a686cd3b21ccd68aced1217f54e648e2591b4",
+                "reference": "185a686cd3b21ccd68aced1217f54e648e2591b4",
                 "shasum": ""
             },
             "require": {
@@ -996,9 +996,9 @@
             "description": "Pay-out API To charge a customer, this means to send this form to DOHONE duly filled in by your system.",
             "support": {
                 "issues": "https://github.com/yann-yvan/dohone-paiment/issues",
-                "source": "https://github.com/yann-yvan/dohone-paiment/tree/1.0.8"
+                "source": "https://github.com/yann-yvan/dohone-paiment/tree/1.1.0"
             },
-            "time": "2026-11-30T08:41:21+00:00"
+            "time": "2026-12-25T12:49:06+00:00"
         },
         {
             "name": "dragonmantank/cron-expression",

@@ -135,6 +135,16 @@ class DohoneWithdrawalTest extends TestCase
         $this->notifyPayout($transaction, 'SUCCESS')->assertJsonPath('body.state', 'COMPLETED');
     }
 
+    public function test_server_error_after_sending_stays_pending(): void
+    {
+        // The payout may have been processed: a failure would give the money back to the wallet
+        $this->fakeDohone(Http::response('Bad gateway', 502));
+
+        $transaction = $this->withdraw();
+        $this->assertSame(FinanceTransaction::STATE_PENDING, $transaction->state);
+        $this->assertNull($transaction->external_id);
+    }
+
     public function test_rejected_payout_fails_the_transaction(): void
     {
         $this->fakeDohone(Http::response(['state' => 'REJECTED', 'error' => 'insufficient_funds'], 400));

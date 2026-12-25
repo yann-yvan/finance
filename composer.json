@@ -33,11 +33,11 @@
   },
   "require-dev": {
     "orchestra/testbench": "^9.0",
-    "dohone/payment": "^1.0.8",
+    "dohone/payment": "^1.1",
     "nycorp/lite-api": "^1.6"
   },
   "conflict": {
-    "dohone/payment": "<1.0.8"
+    "dohone/payment": "<1.1"
   },
   "scripts": {
     "test": "vendor/bin/phpunit"
