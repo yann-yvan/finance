@@ -107,19 +107,22 @@ class DohonePaymentProvider extends PaymentProviderGateway
         return $this;
     }
 
+    /**
+     * Pay-in notification: rI is our reference, the UUID encoded on 28 characters by the web payment / request to pay
+     * of dohone/payment ^1.1 (a plain UUID with payWithAPI()). The hash is computed on rI as received.
+     */
     public function onDepositSuccess(Request $request): PaymentProviderGateway
     {
         Log::debug("**Payment** | Dohone : deposit callback received");
 
-        if ($this->findTransaction($request, 'rI') === null) {
+        $data = $request->all();
+        $request->merge(['finance_transaction_id' => Notification::payInTransactionId($data)]);
+        if ($this->findTransaction($request, 'finance_transaction_id') === null) {
             return $this;
         }
 
-        $data = $request->all();
         try {
-            $expected = md5(Arr::get($data, 'idReqDoh', '') . Arr::get($data, 'rI', '') . Arr::get($data, 'rMt', '') . config("dohone.payOutHashCode"));
-            $received = Arr::get($data, 'hash');
-            if (!is_string($received) || !hash_equals($expected, strtolower($received))) {
+            if (!Notification::verifyPayIn($data)) {
                 $this->rejectCallback('invalid hash');
                 $this->response = new FinanceProviderGatewayResponse($this->transaction, null, []);
                 return $this;

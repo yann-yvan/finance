@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Dohone pay-in notification: `rI` is decoded (`Notification::payInTransactionId()`) before looking the transaction up,
+  so the 28-character reference sent by the web payment / request to pay of `dohone/payment` ^1.1 is found instead of
+  answering "Order not found" to a paid customer. The hash is checked on `rI` as received (`Notification::verifyPayIn()`);
+  the plain UUID of `payWithAPI()` still works.
+
 ## 2.4.0
 
 Requires `dohone/payment` ^1.1 (Dohone API Exchange): composer refuses an older version installed next to it.

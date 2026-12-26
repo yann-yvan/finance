@@ -2,6 +2,7 @@
 
 namespace NYCorp\Finance\Tests\Feature;
 
+use Dohone\Gateway\Reference;
 use Illuminate\Support\Facades\Event;
 use NYCorp\Finance\Events\FinanceTransactionSuccessEvent;
 use NYCorp\Finance\Http\Payment\DefaultPaymentProvider;
@@ -161,9 +162,11 @@ class PaymentCallbackTest extends TestCase
         return FinanceTransaction::sole();
     }
 
-    private function dohonePayload(FinanceTransaction $transaction, int $paid, ?string $hash = null): array
+    private function dohonePayload(FinanceTransaction $transaction, int $paid, ?string $hash = null, bool $encoded = false): array
     {
-        $payload = ['idReqDoh' => 'DOH-1', 'rI' => $transaction->id, 'rMt' => (string)$paid, 'mode' => 'MTN'];
+        // The web payment / request to pay send the UUID encoded on 28 characters, payWithAPI() the plain UUID
+        $reference = $encoded ? Reference::encode($transaction->id) : $transaction->id;
+        $payload = ['idReqDoh' => 'DOH-1', 'rI' => $reference, 'rMt' => (string)$paid, 'mode' => 'MTN'];
         $payload['hash'] = $hash ?? md5($payload['idReqDoh'] . $payload['rI'] . $payload['rMt'] . 'dohone-secret');
         return $payload;
     }
@@ -184,6 +187,27 @@ class PaymentCallbackTest extends TestCase
         $this->notify($this->dohonePayload($transaction, 10, md5('forged')), 'DHN')
             ->assertJsonPath('success', false)->assertJsonPath('code', abs(ResponseCode::REQUEST_NOT_AUTHORIZED));
         $this->notify(['rI' => $transaction->id], 'DHN')->assertJsonPath('success', false);
+
+        $this->assertSame(FinanceTransaction::STATE_PENDING, $transaction->fresh()->state);
+    }
+
+    public function test_dohone_encoded_reference_with_a_valid_hash_completes(): void
+    {
+        $transaction = $this->dohoneDeposit();
+        $payload = $this->dohonePayload($transaction, 10, encoded: true);
+        $this->assertNotSame($transaction->id, $payload['rI']);
+
+        $this->notify($payload, 'DHN')->assertJsonPath('body.state', 'COMPLETED');
+    }
+
+    public function test_dohone_encoded_reference_with_an_invalid_hash_is_rejected(): void
+    {
+        $transaction = $this->dohoneDeposit();
+        // A hash over the decoded UUID instead of rI as received does not verify either
+        $forged = md5('DOH-1' . $transaction->id . '10' . 'dohone-secret');
+
+        $this->notify($this->dohonePayload($transaction, 10, $forged, encoded: true), 'DHN')
+            ->assertJsonPath('success', false)->assertJsonPath('code', abs(ResponseCode::REQUEST_NOT_AUTHORIZED));
 
         $this->assertSame(FinanceTransaction::STATE_PENDING, $transaction->fresh()->state);
     }
